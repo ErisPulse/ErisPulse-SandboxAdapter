@@ -1346,7 +1346,7 @@ class SandboxAdapter(sdk.BaseAdapter):
             # 关闭期视窗注销属 best-effort 清理，失败不阻塞
             self.logger.debug(f"[Sandbox] Dashboard 视窗注销失败(忽略): {e}")
 
-    def _resolve_web_host(self, server_config: Dict) -> str:
+    def _resolve_web_host(self, server_config: dict) -> str:
         """解析 Web 服务生效监听地址
 
         框架 ``ErisPulse.server.host`` 为显式非通配地址时优先沿用；
