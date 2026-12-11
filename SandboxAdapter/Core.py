@@ -13,7 +13,7 @@ from ErisPulse.Core import router
 from ErisPulse.Core.Bases import BaseConfig
 from ErisPulse.runtime.tasks import spawn_background
 
-__version__ = "4.2.3"
+__version__ = "4.2.4"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -82,6 +82,11 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 @dataclass
 class SandboxConfig(BaseConfig):
+    """沙箱全局配置
+
+    `self_id` 与 `enable` 为已发布配置键，不得改名或改语义。
+    """
+
     self_id: str = field(
         default="sandbox_bot",
         metadata={"description": "沙箱机器人ID", "required": False},
