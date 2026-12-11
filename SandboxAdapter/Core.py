@@ -14,7 +14,7 @@ from ErisPulse.Core import router
 from ErisPulse.Core.Bases import BaseConfig
 from ErisPulse.runtime.tasks import spawn_background
 
-__version__ = "4.2.5"
+__version__ = "4.2.6"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -126,6 +126,12 @@ class SandboxConfig(BaseConfig):
 class SandboxAdapter(sdk.BaseAdapter):
     _platform = "sandbox"
     ConfigClass = SandboxConfig
+
+    # ==================== 行为参数（集中定义） ====================
+    # 心跳 meta 事件间隔（秒）：_heartbeat_loop 的发送周期
+    HEARTBEAT_INTERVAL = 30
+    # 事件 emit 超时（秒）：_handle_web_message 等待模块系统分发的上限
+    EMIT_TIMEOUT = 30.0
 
     # ==================== Api DSL（最小集） ====================
 
@@ -936,12 +942,14 @@ class SandboxAdapter(sdk.BaseAdapter):
             await self.emit_meta("disconnect", self.self_id)
 
     async def _heartbeat_loop(self):
+        """周期发送 heartbeat meta 事件；任务取消时 debug 留痕后退出"""
         try:
             while True:
-                await asyncio.sleep(30)
+                await asyncio.sleep(self.HEARTBEAT_INTERVAL)
                 await self.emit_meta("heartbeat", self.self_id)
         except asyncio.CancelledError:
-            pass
+            # 连接关闭时心跳任务被取消，属正常清理路径
+            self.logger.debug("[Sandbox] 心跳任务已取消")
 
     async def _handle_web_message_safe(self, raw_msg: str):
         try:
@@ -970,8 +978,9 @@ class SandboxAdapter(sdk.BaseAdapter):
                 await self._handle_manage_group(data.get("data", {}))
 
             self.logger.info(f"[Sandbox] 消息类型 {msg_type} 处理完成")
-        except json.JSONDecodeError:
-            self.logger.error(f"JSON 解析失败: {raw_msg}")
+        except json.JSONDecodeError as e:
+            # 原始帧可能携带注入 token，只记录长度与解析错误，不打印帧内容
+            self.logger.error(f"JSON 解析失败(帧长度 {len(raw_msg)}): {e}")
         except Exception as e:
             self.logger.error(f"处理网页消息异常: {e}")
             import traceback
@@ -1024,11 +1033,16 @@ class SandboxAdapter(sdk.BaseAdapter):
             )
             try:
                 await asyncio.wait_for(
-                    self.sdk.adapter.emit(onebot_event), timeout=30.0
+                    self.sdk.adapter.emit(onebot_event), timeout=self.EMIT_TIMEOUT
                 )
                 self.logger.info(f"[Sandbox] emit 完成")
             except asyncio.TimeoutError:
-                pass
+                # emit 超时不重试（避免重复分发），warning 留痕后继续处理后续消息
+                self.logger.warning(
+                    f"[Sandbox] 事件 emit 超时({self.EMIT_TIMEOUT}s): "
+                    f"type={onebot_event.get('type')} detail_type={onebot_event.get('detail_type')} "
+                    f"id={onebot_event.get('id')}"
+                )
             except Exception as e:
                 self.logger.error(f"[Sandbox] emit 异常: {e}", exc_info=True)
         else:
@@ -1279,7 +1293,9 @@ class SandboxAdapter(sdk.BaseAdapter):
     def _is_dashboard_available(self):
         try:
             return "Dashboard" in self.sdk.module._loaded_modules
-        except Exception:
+        except Exception as e:
+            # 模块注册表不可读时按 Dashboard 不可用处理（软降级）
+            self.logger.debug(f"[Sandbox] Dashboard 可用性探测失败(按不可用处理): {e}")
             return False
 
     def _try_register_dashboard_view(self):
@@ -1326,8 +1342,9 @@ class SandboxAdapter(sdk.BaseAdapter):
             return
         try:
             self.sdk.Dashboard.unregister_view("Sandbox")
-        except Exception:
-            pass
+        except Exception as e:
+            # 关闭期视窗注销属 best-effort 清理，失败不阻塞
+            self.logger.debug(f"[Sandbox] Dashboard 视窗注销失败(忽略): {e}")
 
     def _resolve_web_host(self, server_config: Dict) -> str:
         """解析 Web 服务生效监听地址
@@ -1359,7 +1376,9 @@ class SandboxAdapter(sdk.BaseAdapter):
             from urllib.parse import urlparse
 
             current_host = urlparse(base_url).hostname or ""
-        except Exception:
+        except Exception as e:
+            # base_url 不可解析时跳过收敛，保持原监听地址
+            self.logger.warning(f"[Sandbox] router.base_url 解析失败(跳过监听地址收敛): {e}")
             return
         if current_host == host:
             return
