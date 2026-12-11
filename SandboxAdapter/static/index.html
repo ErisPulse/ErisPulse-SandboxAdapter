@@ -3199,11 +3199,29 @@
             messageInput.style.height = '80px';
         }
 
+        // WebSocket 鉴权 token：URL ?token= 优先，其次 localStorage，缺失时弹窗输入
+        function getSandboxWsToken() {
+            const urlToken = new URLSearchParams(window.location.search).get('token');
+            if (urlToken) {
+                localStorage.setItem('sandbox_ws_token', urlToken);
+                return urlToken;
+            }
+            let token = localStorage.getItem('sandbox_ws_token') || '';
+            if (!token) {
+                const entered = window.prompt('请输入沙箱 WebSocket 鉴权 token（配置项 SandboxAdapter.ws_token）\nSandbox WebSocket token (config: SandboxAdapter.ws_token):');
+                if (entered && entered.trim()) {
+                    token = entered.trim();
+                    localStorage.setItem('sandbox_ws_token', token);
+                }
+            }
+            return token;
+        }
+
         // WebSocket 连接
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const host = window.location.host;
-            const wsUrl = `${protocol}//${host}/sandbox/ws`;
+            const wsUrl = `${protocol}//${host}/sandbox/ws?token=${encodeURIComponent(getSandboxWsToken())}`;
 
             ws = new WebSocket(wsUrl);
 
@@ -3229,9 +3247,14 @@
                 handleWebSocketMessage(data);
             };
 
-            ws.onclose = () => {
-                console.log('[Sandbox] WebSocket onclose');
-                connectionStatus.textContent = '连接断开';
+            ws.onclose = (event) => {
+                console.log('[Sandbox] WebSocket onclose, code:', event && event.code);
+                if (event && event.code === 1008) {
+                    localStorage.removeItem('sandbox_ws_token');
+                    connectionStatus.textContent = '鉴权失败（token 无效或未配置）';
+                } else {
+                    connectionStatus.textContent = '连接断开';
+                }
                 connectionStatus.classList.remove('connected');
                 connectionStatus.classList.add('disconnected');
                 messageInput.disabled = true;

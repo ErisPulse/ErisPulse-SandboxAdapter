@@ -1,5 +1,15 @@
 # 更新日志
 
+## [4.2.5] - 2026-12-11
+
+### 变更
+- `/sandbox/ws` 注入强制鉴权：连接必须携带 `?token=`，与新增配置 `SandboxAdapter.ws_token` 匹配才放行；`ws_token` 留空时拒绝所有 ws 注入连接（关闭码 1008）并记 warning。内置 Web UI 支持 URL `?token=` / localStorage / 弹窗输入 token。
+- Web 服务监听默认收敛为 `127.0.0.1`：新增配置 `SandboxAdapter.host`（默认 `127.0.0.1`）；框架 `ErisPulse.server.host` 为显式非通配地址时沿用框架值，通配（`0.0.0.0`/`::`/空）时取本键并经 `router.reload`（ErisPulse >= 2.9.0）收敛已运行服务器，不可用时仅告警。
+
+### 迁移说明
+- 旧空配置用户升级后 Web 面板将无法注入事件：请在 `config.toml` 的 `[SandboxAdapter]` 下显式设置非空 `ws_token`（首次运行生成的模板 `ws_token = ""` 也需填写），并在面板弹窗或 URL `?token=` 中提供同一 token。
+- 需要局域网/外部访问面板时，显式设置 `SandboxAdapter.host = "0.0.0.0"`（或框架 `ErisPulse.server.host` 为非通配地址）；默认仅本地回环可访问。
+
 ## [4.2.4] - 2026-12-11
 
 ### 文档
