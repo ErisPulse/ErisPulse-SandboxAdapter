@@ -7,7 +7,7 @@ import random
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Dict, List
 
 from ErisPulse import sdk
 from ErisPulse.Core import router
@@ -87,7 +87,7 @@ def _build_forward_html(nodes, title: str = "合并聊天记录") -> str:
     )
 
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect  # noqa: E402
 
 
 @dataclass
@@ -1035,7 +1035,7 @@ class SandboxAdapter(sdk.BaseAdapter):
                 await asyncio.wait_for(
                     self.sdk.adapter.emit(onebot_event), timeout=self.EMIT_TIMEOUT
                 )
-                self.logger.info(f"[Sandbox] emit 完成")
+                self.logger.info("[Sandbox] emit 完成")
             except asyncio.TimeoutError:
                 # emit 超时不重试（避免重复分发），warning 留痕后继续处理后续消息
                 self.logger.warning(
@@ -1046,7 +1046,7 @@ class SandboxAdapter(sdk.BaseAdapter):
             except Exception as e:
                 self.logger.error(f"[Sandbox] emit 异常: {e}", exc_info=True)
         else:
-            self.logger.warning(f"[Sandbox] convert 返回 None, 跳过 emit")
+            self.logger.warning("[Sandbox] convert 返回 None, 跳过 emit")
 
     async def _handle_load_messages(self, load_data: Dict):
         contact_id = load_data.get("contact_id", "")
