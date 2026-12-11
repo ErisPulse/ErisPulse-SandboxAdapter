@@ -1,3 +1,4 @@
+import logging
 import time
 import uuid
 from typing import Dict, Optional
@@ -109,13 +110,21 @@ class SandboxConverter:
                         import base64
                         try:
                             cleaned_data[key] = base64.b64encode(value).decode('utf-8')
-                        except Exception:
+                        except Exception as e:
+                            # 媒体字节 base64 编码失败置空（软降级），不打印字节内容
+                            logging.getLogger(__name__).debug(
+                                f"消息段 {segment_type}.{key} base64 编码失败(置空): {e}"
+                            )
                             cleaned_data[key] = ''
                     else:
                         # 其他bytes字段尝试解码为UTF-8
                         try:
                             cleaned_data[key] = value.decode('utf-8')
-                        except Exception:
+                        except Exception as e:
+                            # 非 UTF-8 字节解码失败置空（软降级），不打印字节内容
+                            logging.getLogger(__name__).debug(
+                                f"消息段 {segment_type}.{key} UTF-8 解码失败(置空): {e}"
+                            )
                             cleaned_data[key] = ''
                 elif isinstance(value, (str, int, float, bool, type(None))):
                     cleaned_data[key] = value
