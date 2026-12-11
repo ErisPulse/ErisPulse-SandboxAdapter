@@ -14,7 +14,7 @@ from ErisPulse.Core import router
 from ErisPulse.Core.Bases import BaseConfig
 from ErisPulse.runtime.tasks import spawn_background
 
-__version__ = "4.2.6"
+__version__ = "4.2.7"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
