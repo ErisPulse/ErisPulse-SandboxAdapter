@@ -124,6 +124,8 @@ class SandboxConfig(BaseConfig):
 
 
 class SandboxAdapter(sdk.BaseAdapter):
+    min_sdk_version = "2.7.1"
+
     _platform = "sandbox"
     ConfigClass = SandboxConfig
 
