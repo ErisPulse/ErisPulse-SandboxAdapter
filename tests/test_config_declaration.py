@@ -10,7 +10,7 @@ from ErisPulse.Core.Bases import BaseConfig
 from SandboxAdapter.Core import SandboxAdapter
 
 # 已发布全局配置键，不得改名
-CONFIG_KEYS = {"self_id", "enable"}
+CONFIG_KEYS = {"self_id", "enable", "ws_token", "host"}
 
 
 def test_config_is_baseconfig_subclass():
@@ -24,6 +24,8 @@ def test_config_defaults_unchanged():
     cfg = SandboxAdapter.ConfigClass()
     assert cfg.self_id == "sandbox_bot"
     assert cfg.enable is True
+    assert cfg.ws_token == ""
+    assert cfg.host == "127.0.0.1"
 
 
 def test_config_key_set_unchanged():

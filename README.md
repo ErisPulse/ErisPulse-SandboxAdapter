@@ -52,7 +52,11 @@ A default configuration is generated automatically on first run.
 [SandboxAdapter]
 self_id = "sandbox_bot"        # Sandbox bot ID (optional, default: sandbox_bot)
 enable = true                  # Enable the adapter (optional, default: true)
+ws_token = ""                  # Web panel WebSocket auth token (required for ws injection; empty rejects all)
+host = "127.0.0.1"             # Web listen address (default loopback; set "0.0.0.0" for external access)
 ```
+
+> **Migration (4.2.5)**: WebSocket injection now requires `?token=` matching `ws_token`; an empty `ws_token` rejects all ws connections (close code 1008). Set a non-empty `ws_token` and open the panel with `?token=<value>` (or enter it in the prompt). The web service now defaults to loopback `127.0.0.1`; set `host = "0.0.0.0"` explicitly for external access.
 
 ### Sending Messages
 
@@ -157,7 +161,11 @@ pip install ErisPulse-SandboxAdapter
 [SandboxAdapter]
 self_id = "sandbox_bot"        # 沙箱机器人ID（可选，默认为 sandbox_bot）
 enable = true                  # 是否启用（可选，默认为true）
+ws_token = ""                  # Web 面板 WebSocket 鉴权 token（ws 注入必填；留空拒绝所有连接）
+host = "127.0.0.1"             # Web 服务监听地址（默认仅本地回环；对外访问设为 "0.0.0.0"）
 ```
+
+> **迁移说明（4.2.5）**：WebSocket 注入现需携带与 `ws_token` 匹配的 `?token=`；`ws_token` 留空时拒绝所有 ws 连接（关闭码 1008）。请设置非空 `ws_token`，并以 `?token=<值>` 打开面板（或在弹窗中输入）。Web 服务默认仅监听本地回环 `127.0.0.1`；需对外访问时显式设置 `host = "0.0.0.0"`。
 
 ## 消息发送
 

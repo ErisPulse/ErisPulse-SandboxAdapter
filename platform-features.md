@@ -6,7 +6,7 @@ SandboxAdapter 提供虚拟聊天平台（Web 面板 + WebSocket），用于在�
 
 ## 文档信息
 
-- 对应模块版本: 4.2.4
+- 对应模块版本: 4.2.5
 - 维护者: ErisPulse
 - 最后更新: 2026-12-11
 
@@ -26,6 +26,8 @@ SandboxAdapter 提供虚拟聊天平台（Web 面板 + WebSocket），用于在�
 |----|------|--------|------|------|
 | `self_id` | string | `sandbox_bot` | 沙箱 Bot 的用户 ID（事件 `self.user_id`、发送者 `user_id`） | 否 |
 | `enable` | bool | `true` | 适配器启用开关 | 否 |
+| `ws_token` | string | `""` | Web 面板 WebSocket 注入鉴权 token；留空拒绝所有 ws 注入连接（关闭码 1008）并记 warning | 是（使用 Web 面板时） |
+| `host` | string | `127.0.0.1` | Web 服务监听地址；框架 `ErisPulse.server.host` 为显式非通配地址时优先沿用框架值，通配（`0.0.0.0`/`::`/空）时取本键 | 否 |
 
 ## 平台扩展字段（事件）
 
@@ -110,6 +112,10 @@ SandboxAdapter 提供虚拟聊天平台（Web 面板 + WebSocket），用于在�
 `message_type` 取值：`text` / `image` / `face` / `audio` / `record` / `video` / `file` / `raw_ob12` / `dice` / `rps` / `location` / `poke` / `share` / `music` / `html` / `markdown` / `json` / `xml`。
 
 ## Web 面板协议（`/sandbox/ws`）
+
+连接鉴权：WebSocket 握手必须携带查询参数 `?token=<ws_token>`，与配置 `SandboxAdapter.ws_token` 恒定时间比对；`ws_token` 未配置（空）或不匹配时拒绝连接（关闭码 `1008`）并记 warning，不注册连接、不处理任何上行消息。内置 Web UI 通过页面 URL `?token=`、localStorage 或弹窗输入获取 token；收到 1008 关闭时清除已存 token 并在重连时重新提示。
+
+监听地址：默认 `127.0.0.1`（仅本地回环）。框架 `ErisPulse.server.host` 为显式非通配地址时沿用框架值；为通配（`0.0.0.0` / `::` / 空）时取 `SandboxAdapter.host`，并在路由服务器已运行时通过 `router.reload`（ErisPulse >= 2.9.0）收敛监听地址；不可用时仅告警。需对外访问时显式设置 `SandboxAdapter.host = "0.0.0.0"`。
 
 客户端上行（`type`）：
 

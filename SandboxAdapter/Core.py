@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import html as _html
 import json
 import os
@@ -13,10 +14,19 @@ from ErisPulse.Core import router
 from ErisPulse.Core.Bases import BaseConfig
 from ErisPulse.runtime.tasks import spawn_background
 
-__version__ = "4.2.4"
+__version__ = "4.2.5"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
+
+# Web 服务默认监听地址（仅本地回环；SandboxAdapter.host 可覆盖）
+DEFAULT_WEB_HOST = "127.0.0.1"
+
+# 视为通配监听的框架 server host 取值
+_WILDCARD_HOSTS = ("", "0.0.0.0", "::")
+
+# ws 鉴权失败关闭码（RFC 6455 policy violation）
+_WS_AUTH_CLOSE_CODE = 1008
 
 
 def _forward_node_text(node: Dict) -> str:
@@ -94,6 +104,22 @@ class SandboxConfig(BaseConfig):
     enable: bool = field(
         default=True,
         metadata={"description": "是否启用", "required": False},
+    )
+    ws_token: str = field(
+        default="",
+        metadata={
+            "description": "Web 面板 WebSocket 注入鉴权 token（必填；留空拒绝所有 ws 注入）",
+            "required": True,
+            "secret": True,
+            "ui": {"widget": "password"},
+        },
+    )
+    host: str = field(
+        default=DEFAULT_WEB_HOST,
+        metadata={
+            "description": "Web 服务监听地址（默认仅本地回环；需对外访问时设为 0.0.0.0）",
+            "required": False,
+        },
     )
 
 
@@ -856,6 +882,22 @@ class SandboxAdapter(sdk.BaseAdapter):
                 self._web_connections.remove(ws)
 
     async def _web_ws_handler(self, websocket: WebSocket):
+        expected_token = getattr(self.config, "ws_token", "") or ""
+        provided_token = websocket.query_params.get("token", "")
+        if not expected_token:
+            self.logger.warning(
+                "[Sandbox] 未配置 ws_token，拒绝 WebSocket 注入连接"
+                "（请设置 SandboxAdapter.ws_token 后重试）"
+            )
+            await websocket.close(code=_WS_AUTH_CLOSE_CODE)
+            return
+        if not hmac.compare_digest(
+            str(provided_token).encode("utf-8"), str(expected_token).encode("utf-8")
+        ):
+            self.logger.warning("[Sandbox] WebSocket token 不匹配，拒绝连接")
+            await websocket.close(code=_WS_AUTH_CLOSE_CODE)
+            return
+
         self._web_connections.append(websocket)
         self.logger.info("网页客户端已连接")
 
@@ -1287,6 +1329,58 @@ class SandboxAdapter(sdk.BaseAdapter):
         except Exception:
             pass
 
+    def _resolve_web_host(self, server_config: Dict) -> str:
+        """解析 Web 服务生效监听地址
+
+        框架 ``ErisPulse.server.host`` 为显式非通配地址时优先沿用；
+        为通配（``0.0.0.0`` / ``::`` / 空）或未设置时取 ``SandboxAdapter.host``
+        （默认 ``127.0.0.1``）。
+
+        :param server_config: 框架 ``ErisPulse.server`` 配置节
+        :return: 生效监听地址
+        """
+        framework_host = str(server_config.get("host", "") or "")
+        if framework_host not in _WILDCARD_HOSTS:
+            return framework_host
+        return str(getattr(self.config, "host", "") or "") or DEFAULT_WEB_HOST
+
+    async def _enforce_web_host(self, host: str):
+        """将运行中的路由服务器监听地址收敛到 host（通配默认收敛为回环）
+
+        依赖 ``router.reload``（ErisPulse >= 2.9.0）；不可用或失败时仅告警，
+        不阻塞适配器启动。
+
+        :param host: 生效监听地址
+        """
+        base_url = getattr(router, "base_url", "") or ""
+        if not base_url:
+            return
+        try:
+            from urllib.parse import urlparse
+
+            current_host = urlparse(base_url).hostname or ""
+        except Exception:
+            return
+        if current_host == host:
+            return
+        reload_fn = getattr(router, "reload", None)
+        if reload_fn is None:
+            self.logger.warning(
+                "[Sandbox] 当前 ErisPulse 不支持 router.reload（需 >= 2.9.0），"
+                f"监听地址保持 {current_host}；请显式设置 ErisPulse.server.host"
+            )
+            return
+        try:
+            ok = await reload_fn(host=host)
+            if ok:
+                self.logger.info(f"[Sandbox] Web 服务监听地址已收敛为 {host}")
+            else:
+                self.logger.warning(
+                    f"[Sandbox] 监听地址收敛到 {host} 失败，保持原地址 {current_host}"
+                )
+        except Exception as e:
+            self.logger.warning(f"[Sandbox] 监听地址收敛异常，保持原地址: {e}")
+
     async def start(self):
         self.logger.info("正在启动沙箱适配器...")
 
@@ -1294,12 +1388,14 @@ class SandboxAdapter(sdk.BaseAdapter):
         self._setup_dashboard_view_registration()
 
         server_config = self.sdk.config.getConfig("ErisPulse.server", {})
-        host = server_config.get("host", "0.0.0.0")
+        host = self._resolve_web_host(server_config)
         port = server_config.get("port", 8000)
+
+        await self._enforce_web_host(host)
 
         self.logger.info("沙箱适配器启动完成")
         self.logger.info(
-            f"访问地址: http://{'localhost' if host == '0.0.0.0' else host}:{port}/sandbox/"
+            f"访问地址: http://{'localhost' if host in _WILDCARD_HOSTS else host}:{port}/sandbox/"
         )
 
     async def shutdown(self):
