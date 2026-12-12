@@ -14,7 +14,7 @@ from ErisPulse.Core import router
 from ErisPulse.Core.Bases import BaseConfig
 from ErisPulse.runtime.tasks import spawn_background
 
-__version__ = "4.2.7"
+__version__ = "4.2.8"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -128,6 +128,10 @@ class SandboxAdapter(sdk.BaseAdapter):
 
     _platform = "sandbox"
     ConfigClass = SandboxConfig
+
+    # 运行状态：start() 置 True，shutdown() 置 False；类属性默认 False，
+    # 未经 __init__/start 的实例读取为未运行
+    _running = False
 
     # ==================== 行为参数（集中定义） ====================
     # 心跳 meta 事件间隔（秒）：_heartbeat_loop 的发送周期
@@ -1414,6 +1418,7 @@ class SandboxAdapter(sdk.BaseAdapter):
 
         await self._enforce_web_host(host)
 
+        self._running = True
         self.logger.info("沙箱适配器启动完成")
         self.logger.info(
             f"访问地址: http://{'localhost' if host in _WILDCARD_HOSTS else host}:{port}/sandbox/"
@@ -1434,4 +1439,5 @@ class SandboxAdapter(sdk.BaseAdapter):
                 self.logger.warning(f"关闭 WebSocket 连接失败: {e}")
 
         self._web_connections.clear()
+        self._running = False
         self.logger.info("沙箱适配器已关闭")

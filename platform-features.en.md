@@ -8,7 +8,7 @@ SandboxAdapter provides a virtual chat platform (web panel + WebSocket) for inte
 
 ## Document Info
 
-- Module version: 4.2.7
+- Module version: 4.2.8
 - Maintainer: ErisPulse
 - Last updated: 2026-12-11
 

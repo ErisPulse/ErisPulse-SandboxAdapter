@@ -1,5 +1,9 @@
 # 更新日志
 
+## [4.2.8] - 2026-12-13
+
+- 修复未启动实例调用 `get_status` 抛 `AttributeError`（`_running` 缺失）：运行状态默认 False、`start()` 置 True、`shutdown()` 置 False，未启动时返回 `good=false` 的结构化未运行状态。
+
 ## [4.2.7] - 2026-12-11
 
 - 声明 `min_sdk_version = "2.7.1"`：ErisPulse 低于该版本时加载期报错并跳过本适配器。
