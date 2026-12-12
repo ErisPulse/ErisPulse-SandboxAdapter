@@ -1,3 +1,5 @@
+[English](platform-features.en.md) | [简体中文](platform-features.md) | [繁體中文](platform-features.zh-TW.md) | [日本語](platform-features.ja.md) | [Русский](platform-features.ru.md)
+
 # 沙箱平台特性文档
 
 SandboxAdapter 提供虚拟聊天平台（Web 面板 + WebSocket），用于在无真实平台账号的情况下联调、回放与演示 Bot 行为。
