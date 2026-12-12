@@ -565,9 +565,9 @@ class SandboxAdapter(sdk.BaseAdapter):
                 return self._adapter.make_error(retcode=34001, message="缺少 request_id")
             return self._adapter.make_response()
 
-    def __init__(self, sdk):
+    def __init__(self, sdk=None):
         super().__init__(sdk)
-        self.storage = sdk.storage
+        self.storage = getattr(sdk, "storage", None)
 
         self.self_id = self.config.self_id
 
@@ -586,24 +586,26 @@ class SandboxAdapter(sdk.BaseAdapter):
         return converter.convert
 
     def _load_persisted_data(self):
+        if self.storage is None:
+            return
         try:
             persisted_messages = self.storage.get("sandbox:user_messages", {})
             if persisted_messages:
                 self.user_messages = self._clean_for_serialization(persisted_messages)
                 total_messages = sum(len(msgs) for msgs in self.user_messages.values())
-                self.logger.info(
+                self._get_logger().info(
                     f"从存储加载了 {total_messages} 条消息，共 {len(self.user_messages)} 个用户"
                 )
         except Exception as e:
-            self.logger.warning(f"加载用户消息数据失败: {e}")
+            self._get_logger().warning(f"加载用户消息数据失败: {e}")
 
         try:
             persisted_groups = self.storage.get("sandbox:groups", {})
             if persisted_groups:
                 self.groups = self._clean_for_serialization(persisted_groups)
-                self.logger.info(f"从存储加载了 {len(self.groups)} 个群组")
+                self._get_logger().info(f"从存储加载了 {len(self.groups)} 个群组")
         except Exception as e:
-            self.logger.warning(f"加载群组数据失败: {e}")
+            self._get_logger().warning(f"加载群组数据失败: {e}")
 
         try:
             persisted_group_messages = self.storage.get("sandbox:group_messages", {})
@@ -614,11 +616,11 @@ class SandboxAdapter(sdk.BaseAdapter):
                 total_group_msgs = sum(
                     len(msgs) for msgs in self.group_messages.values()
                 )
-                self.logger.info(
+                self._get_logger().info(
                     f"从存储加载了 {total_group_msgs} 条群组消息，共 {len(self.group_messages)} 个群组"
                 )
         except Exception as e:
-            self.logger.warning(f"加载群组消息数据失败: {e}")
+            self._get_logger().warning(f"加载群组消息数据失败: {e}")
 
     def _clean_for_serialization(self, data):
         if isinstance(data, (str, int, float, bool, type(None))):
@@ -626,7 +628,7 @@ class SandboxAdapter(sdk.BaseAdapter):
         elif isinstance(data, bytes):
             try:
                 decoded = data.decode("utf-8")
-                self.logger.debug(
+                self._get_logger().debug(
                     f"_clean_for_serialization: bytes 值已按 utf-8 解码为字符串（{len(data)} 字节）"
                 )
                 return decoded
@@ -635,12 +637,12 @@ class SandboxAdapter(sdk.BaseAdapter):
 
                 try:
                     encoded = base64.b64encode(data).decode("utf-8")
-                    self.logger.debug(
+                    self._get_logger().debug(
                         f"_clean_for_serialization: bytes 值 utf-8 解码失败，已转为 base64 字符串（{len(data)} 字节）"
                     )
                     return encoded
                 except Exception:
-                    self.logger.debug("_clean_for_serialization: bytes 值转换失败，已替换为空字符串")
+                    self._get_logger().debug("_clean_for_serialization: bytes 值转换失败，已替换为空字符串")
                     return ""
         elif isinstance(data, dict):
             return {
@@ -652,6 +654,8 @@ class SandboxAdapter(sdk.BaseAdapter):
             return str(data)
 
     def _save_persisted_data(self):
+        if self.storage is None:
+            return
         try:
             messages_to_save = {}
             for user_id, msgs in self.user_messages.items():
@@ -661,7 +665,7 @@ class SandboxAdapter(sdk.BaseAdapter):
             self.storage.set("sandbox:user_messages", messages_to_save)
 
             total_messages = sum(len(msgs) for msgs in messages_to_save.values())
-            self.logger.debug(f"保存了 {total_messages} 条消息")
+            self._get_logger().debug(f"保存了 {total_messages} 条消息")
 
             groups_to_save = self._clean_for_serialization(self.groups)
             self.storage.set("sandbox:groups", groups_to_save)
@@ -676,10 +680,10 @@ class SandboxAdapter(sdk.BaseAdapter):
             )
             self.storage.set("sandbox:group_messages", group_messages_to_save)
         except Exception as e:
-            self.logger.error(f"保存数据失败: {e}")
+            self._get_logger().error(f"保存数据失败: {e}")
             import traceback
 
-            self.logger.error(f"详细错误: {traceback.format_exc()}")
+            self._get_logger().error(f"详细错误: {traceback.format_exc()}")
 
     async def call_api(self, endpoint: str, **params):
         # 单账户适配器：剔除多账户字段，避免泄漏到平台参数
