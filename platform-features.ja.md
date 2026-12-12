@@ -37,28 +37,28 @@ SandboxAdapter は仮想チャットプラットフォーム（Web パネル + W
 
 | フィールド | 型 | 意味 | 必須条件 |
 |------|------|------|----------|
-| `sandbox_raw` | object | 変換前の原始サンドボックスイベント辞書（Web パネルが送信した原始フィールドを含む） | 変換成功時に必須 |
-| `sandbox_raw_type` | string | 原始イベントの `type` 値（`message` / `notice` / `request`） | 変換成功時に必須 |
+| `sandbox_raw` | object | 変換前の元のサンドボックスイベント辞書（Web パネルが送信した元のフィールドを含む） | 変換成功時に必須 |
+| `sandbox_raw_type` | string | 元のイベントの `type` 値（`message` / `notice` / `request`） | 変換成功時に必須 |
 
 `self.platform` = `sandbox`、`self.user_id` = 設定の `self_id`。
 
 ### メッセージイベント（`type=message`）
 
-`detail_type` は原始 `message_type` から推論：`private` → `private`、それ以外（`group` を含む）→ `group`。
+`detail_type` は元の `message_type` から推論：`private` → `private`、それ以外（`group` を含む）→ `group`。
 
 | フィールド | 型 | 意味 | 必須条件 |
 |------|------|------|----------|
 | `message_id` | string | イベントメッセージ ID（変換時に生成） | はい |
-| `message` | array | OneBot12 メッセージセグメント配列；原始 `message_segments` を優先、なければ `message` テキストから `text` セグメントを合成 | はい |
-| `alt_message` | string | 原始 `message` のプレーンテキスト | はい |
+| `message` | array | OneBot12 メッセージセグメント配列；元の `message_segments` を優先、なければ `message` テキストから `text` セグメントを合成 | はい |
+| `alt_message` | string | 元の `message` のプレーンテキスト | はい |
 | `user_id` | string | 送信者 ID | はい |
-| `user_nickname` | string | 送信者ニックネーム（原始 `user_name`） | 原始に `user_name` がある場合 |
+| `user_nickname` | string | 送信者ニックネーム（元の `user_name`） | 元のに `user_name` がある場合 |
 | `group_id` | string | グループ ID | `detail_type=group` の場合 |
-| `group_name` | string | グループ名（原始 `group_name`） | グループメッセージで原始に `group_name` がある場合 |
+| `group_name` | string | グループ名（元の `group_name`） | グループメッセージで元のに `group_name` がある場合 |
 
 ### 通知イベント（`type=notice`）
 
-`detail_type` = 原始 `notice_type`。対応済みタイプ：
+`detail_type` = 元の `notice_type`。対応済みタイプ：
 
 | `detail_type` | 追加フィールド |
 |---------------|----------|
@@ -70,15 +70,15 @@ SandboxAdapter は仮想チャットプラットフォーム（Web パネル + W
 
 ### リクエストイベント（`type=request`）
 
-`detail_type` = 原始 `request_type`（`friend` / `group`）。
+`detail_type` = 元の `request_type`（`friend` / `group`）。
 
 | フィールド | 型 | 意味 | 必須条件 |
 |------|------|------|----------|
 | `user_id` | string | 申請者 ID | はい |
 | `comment` | string | 申請の付記 | はい（省略時は空文字列） |
-| `request_id` | string | 申請識別子、`request_id` > `flag` > `id` の順で取得 | 原始の 3 つのいずれかが存在する場合；すべてなければ合成しない |
+| `request_id` | string | 申請識別子、`request_id` > `flag` > `id` の順で取得 | 元のの 3 つのいずれかが存在する場合；すべてなければ合成しない |
 | `group_id` | string | グループ ID | `detail_type=group` の場合 |
-| `group_name` | string | グループ名 | グループ申請で原始に `group_name` がある場合 |
+| `group_name` | string | グループ名 | グループ申請で元のに `group_name` がある場合 |
 
 リクエスト操作は `Request DSL` 経由：`accept()` / `reject()` はサンドボックス内で承認成功をシミュレートし標準レスポンスを返す；`request_id` がない場合は `34001` を返す。
 
@@ -88,7 +88,7 @@ Web クライアントの接続/切断時に `emit_meta` で `connect` / `discon
 
 ### 非対応の動作
 
-- 未登録の原始イベント `type`：`convert()` が `None` を返し、イベントは破棄される
+- 未登録の元のイベント `type`：`convert()` が `None` を返し、イベントは破棄される
 - サンドボックスは実際のプラットフォームイベントを生成しない；イベントはすべて Web パネルまたは内部グループ管理動作から注入される
 
 ## 送信能力（Send DSL）
